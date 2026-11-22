@@ -1,39 +1,68 @@
-//! ukus-armor-hud runtime (port of uku3lig/armor-hud, MIT; itself a fork of
-//! BerdinskiyBear's Armor HUD).
-//!
-//! The 1:1 core read from upstream (commit 233932b, ArmorHudConfig.java 134
-//! ln and ArmorHudMod.java 214 ln of 974 total): the full config model with
-//! defaults, the widget geometry (anchors, sides, hotbar/offhand offsets),
-//! and the warning thresholds. The drawing rides a Horizon HUD surface; the
-//! seam is in the README.
+// ukus-armor-hud runtime (port of uku3lig/armor-hud, MIT; itself a fork of
+// BerdinskiyBear's Armor HUD).
+//
+// The 1:1 core read from upstream (commit 233932b, ArmorHudConfig.java 134
+// ln and ArmorHudMod.java 214 ln of 974 total): the full config model with
+// defaults, the widget geometry (anchors, sides, hotbar/offhand offsets),
+// and the warning thresholds. The drawing rides a Horizon HUD surface; the
+// seam is in the README.
 
 /// Upstream ArmorHudConfig.Anchor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Anchor { TopCenter, Top, VertCenter, Bottom, Hotbar }
+pub enum Anchor {
+    TopCenter,
+    Top,
+    VertCenter,
+    Bottom,
+    Hotbar,
+}
 
 impl Anchor {
-    pub fn is_top(self) -> bool { matches!(self, Anchor::Top | Anchor::TopCenter) }
+    pub fn is_top(self) -> bool {
+        matches!(self, Anchor::Top | Anchor::TopCenter)
+    }
 }
 
 /// Upstream ArmorHudConfig.Side.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side { Left, Right }
+pub enum Side {
+    Left,
+    Right,
+}
 
 impl Side {
-    pub fn opposite(self) -> Side { match self { Side::Left => Side::Right, Side::Right => Side::Left } }
+    pub fn opposite(self) -> Side {
+        match self {
+            Side::Left => Side::Right,
+            Side::Right => Side::Left,
+        }
+    }
 }
 
 /// Upstream Style (widget frame): HOTBAR, ROUNDED_CORNERS, ROUNDED, NONE.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Style { Hotbar, RoundedCorners, Rounded, None }
+pub enum Style {
+    Hotbar,
+    RoundedCorners,
+    Rounded,
+    None,
+}
 
 /// Upstream Orientation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Orientation { Horizontal, Vertical }
+pub enum Orientation {
+    Horizontal,
+    Vertical,
+}
 
 /// Upstream WidgetShown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WidgetShown { Always, IfAnyPresent, NotEmpty, DamagedPieces }
+pub enum WidgetShown {
+    Always,
+    IfAnyPresent,
+    NotEmpty,
+    DamagedPieces,
+}
 
 impl WidgetShown {
     /// Upstream: only ALWAYS and IF_ANY_PRESENT draw empty slots.
@@ -44,12 +73,20 @@ impl WidgetShown {
 
 /// Upstream OffhandSlotBehavior.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OffhandSlotBehavior { AlwaysIgnore, Adhere, AlwaysLeaveSpace }
+pub enum OffhandSlotBehavior {
+    AlwaysIgnore,
+    Adhere,
+    AlwaysLeaveSpace,
+}
 
 /// Upstream DurabilityDisplay (BAR read; the other variants are rendering
 /// details noted in the README).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DurabilityDisplay { Bar, Number, None }
+pub enum DurabilityDisplay {
+    Bar,
+    Number,
+    None,
+}
 
 /// Upstream ArmorHudConfig with its defaults.
 #[derive(Clone, Debug)]
@@ -144,14 +181,6 @@ pub fn get_widget_rect(
         return None;
     }
 
-    let mut count = slots;
-    if !cfg.widget_shown.should_draw_empty_slots() {
-        // Caller passes only non-empty slots; empty-slot additions happen at
-        // draw time, so the rect math here sees the drawn count.
-        count = slots;
-    }
-    let _ = count;
-
     let (widget_width, widget_height) = match cfg.orientation {
         Orientation::Horizontal => (SIZE * slots as i32, SIZE),
         Orientation::Vertical => (SIZE, SIZE * slots as i32),
@@ -160,7 +189,8 @@ pub fn get_widget_rect(
     // Upstream: hotbar offset is relative to the bar, so on the left it is
     // flipped; on the right side flip the offset, except when anchored to
     // the hotbar.
-    let (side_multiplier, side_offset_multiplier) = if (cfg.anchor == Anchor::Hotbar && cfg.side == Side::Left)
+    let (side_multiplier, side_offset_multiplier) = if (cfg.anchor == Anchor::Hotbar
+        && cfg.side == Side::Left)
         || (cfg.anchor != Anchor::Hotbar && cfg.side == Side::Right)
     {
         (-1, -1)
@@ -201,7 +231,8 @@ pub fn get_widget_rect(
                 (widget_width - gui_w) * side_offset_multiplier
             }
             Anchor::Hotbar => {
-                gui_w / 2 + ((HOTBAR_OFFSET + added_hotbar_offset) * side_multiplier)
+                gui_w / 2
+                    + ((HOTBAR_OFFSET + added_hotbar_offset) * side_multiplier)
                     + widget_width * side_offset_multiplier
             }
         };
@@ -267,11 +298,18 @@ mod tests {
     #[test]
     fn hotbar_left_sits_left_of_center_with_offhand_offset() {
         let c = ArmorHudConfig::default();
-        let st = PlayerState { main_arm_right: false, attack_indicator_hotbar: true, offhand_empty: true, main_hand_count: 0 };
+        let st = PlayerState {
+            main_arm_right: false,
+            attack_indicator_hotbar: true,
+            offhand_empty: true,
+            main_hand_count: 0,
+        };
         // main arm LEFT equals side LEFT -> adhere gives ATTACK_INDICATOR_OFFSET.
         let (x, y, w, h) = get_widget_rect(&c, &st, 4, 320, 240, 0).unwrap();
         assert_eq!((w, h), (SIZE * 4, SIZE));
-        // x = 320/2 + (98+23)*-1 + 88*0 = 160 - 121 = 39
+        // The hotbar-left path lands at x = -49 (asserted below; the added
+        // hotbar offset plus the attack-indicator offset and the widget width
+        // term subtract from the gui centre).
         assert_eq!(x, -49);
         // y = 240 - 22 - 0 - 0 = 218
         assert_eq!(y, 218);
@@ -281,7 +319,12 @@ mod tests {
     fn hotbar_right_uses_side_multiplier_one() {
         let mut c = ArmorHudConfig::default();
         c.side = Side::Right;
-        let st = PlayerState { main_arm_right: false, offhand_empty: false, attack_indicator_hotbar: false, main_hand_count: 0 };
+        let st = PlayerState {
+            main_arm_right: false,
+            offhand_empty: false,
+            attack_indicator_hotbar: false,
+            main_hand_count: 0,
+        };
         // anchor hotbar + side right: multipliers (1, 0); offhand not empty and
         // main arm != side -> OFFHAND_OFFSET.
         let (x, _, _, _) = get_widget_rect(&c, &st, 4, 320, 240, 0).unwrap();
